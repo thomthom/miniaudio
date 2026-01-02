@@ -42371,7 +42371,7 @@ void EMSCRIPTEN_KEEPALIVE ma_device_post_notification_unlocked_emscripten(ma_dev
 
 static ma_bool32 ma_is_capture_supported__webaudio(void)
 {
-    return EM_ASM_INT({
+    return MAIN_THREAD_EM_ASM_INT({
         return (navigator.mediaDevices !== undefined && navigator.mediaDevices.getUserMedia !== undefined);
     }, 0) != 0; /* Must pass in a dummy argument for C99 compatibility. */
 }
@@ -42439,7 +42439,7 @@ static ma_result ma_context_init__webaudio(ma_context* pContext, const void* pCo
     }
 
     /* Here is where our global JavaScript object is initialized. */
-    resultFromJS = EM_ASM_INT({
+    resultFromJS = MAIN_THREAD_EM_ASM_INT({
         if (typeof window === 'undefined' || (window.AudioContext || window.webkitAudioContext) === undefined) {
             return 0;   /* Web Audio not supported. */
         }
@@ -42549,7 +42549,7 @@ static void ma_context_uninit__webaudio(ma_context* pContext)
     ma_context_state_webaudio* pContextStateWebAudio = ma_context_get_backend_state__webaudio(pContext);
 
     /* Remove the global miniaudio object from window if there are no more references to it. */
-    EM_ASM({
+    MAIN_THREAD_EM_ASM({
         if (typeof(window.miniaudio) !== 'undefined') {
             window.miniaudio.unlock_event_types.map(function(event_type) {
                 document.removeEventListener(event_type, window.miniaudio.unlock, true);
@@ -42591,7 +42591,7 @@ static ma_device_enumeration_result ma_context_enumerate_device_from_type__webau
     deviceInfo.nativeDataFormats[0].flags      = 0;
     deviceInfo.nativeDataFormats[0].format     = ma_format_unknown;
     deviceInfo.nativeDataFormats[0].channels   = 0; /* All channels are supported. */
-    deviceInfo.nativeDataFormats[0].sampleRate = EM_ASM_INT({
+    deviceInfo.nativeDataFormats[0].sampleRate = MAIN_THREAD_EM_ASM_INT({
         try {
             var temp = new (window.AudioContext || window.webkitAudioContext)();
             var sampleRate = temp.sampleRate;
@@ -42820,7 +42820,7 @@ static void ma_audio_worklet_processor_created__webaudio(EMSCRIPTEN_WEBAUDIO_T a
 
     /* With the audio worklet initialized we can now attach it to the graph. */
     if (deviceType == ma_device_type_capture || deviceType == ma_device_type_duplex) {
-        ma_result attachmentResult = (ma_result)EM_ASM_INT({
+        ma_result attachmentResult = (ma_result)MAIN_THREAD_EM_ASM_INT({
             var getUserMediaResult = 0;
             var audioWorklet = emscriptenGetAudioObject($0);
             var audioContext = emscriptenGetAudioObject($1);
@@ -42851,7 +42851,7 @@ static void ma_audio_worklet_processor_created__webaudio(EMSCRIPTEN_WEBAUDIO_T a
 
     /* If it's playback only we can now attach the worklet node to the graph. This has already been done for the duplex case. */
     if (deviceType == ma_device_type_playback) {
-        ma_result attachmentResult = (ma_result)EM_ASM_INT({
+        ma_result attachmentResult = (ma_result)MAIN_THREAD_EM_ASM_INT({
             var audioWorklet = emscriptenGetAudioObject($0);
             var audioContext = emscriptenGetAudioObject($1);
             audioWorklet.connect(audioContext.destination);
@@ -42994,7 +42994,7 @@ static ma_result ma_device_init__webaudio(ma_device* pDevice, const void* pDevic
             }
 
             /* The sample rate is taken from the audio context. */
-            sampleRate = (ma_uint32)EM_ASM_INT({ return emscriptenGetAudioObject($0).sampleRate; }, pDeviceStateWebAudio->audioContext);
+            sampleRate = (ma_uint32)MAIN_THREAD_EM_ASM_INT({ return emscriptenGetAudioObject($0).sampleRate; }, pDeviceStateWebAudio->audioContext);
 
             /*
             We're now going to choose a period size. For single-threaded mode, the quantum size reported by Web Audio is too small
@@ -43072,7 +43072,7 @@ static ma_result ma_device_init__webaudio(ma_device* pDevice, const void* pDevic
         }
 
         /* We need to add an entry to the miniaudio.devices list on the JS side so we can do some JS/C interop. */
-        pDeviceStateWebAudio->deviceIndex = EM_ASM_INT({
+        pDeviceStateWebAudio->deviceIndex = MAIN_THREAD_EM_ASM_INT({
             return window.miniaudio.track_device({
                 webaudio: emscriptenGetAudioObject($0),
                 state:    1, /* 1 = ma_device_status_stopped */
@@ -43125,7 +43125,7 @@ static ma_result ma_device_init__webaudio(ma_device* pDevice, const void* pDevic
             return MA_OUT_OF_MEMORY;
         }
 
-        deviceIndex = EM_ASM_INT({
+        deviceIndex = MAIN_THREAD_EM_ASM_INT({
             var deviceType = $0;
             var channels   = $1;
             var sampleRate = $2;
@@ -43231,7 +43231,7 @@ static ma_result ma_device_init__webaudio(ma_device* pDevice, const void* pDevic
         pDeviceStateWebAudio->deviceIndex = deviceIndex;
 
         /* Grab the sample rate from the audio context directly. */
-        sampleRate = (ma_uint32)EM_ASM_INT({ return window.miniaudio.get_device_by_index($0).webaudio.sampleRate; }, deviceIndex);
+        sampleRate = (ma_uint32)MAIN_THREAD_EM_ASM_INT({ return window.miniaudio.get_device_by_index($0).webaudio.sampleRate; }, deviceIndex);
 
         if (pDescriptorCapture != NULL) {
             pDescriptorCapture->format              = ma_format_f32;
@@ -43268,7 +43268,7 @@ static void ma_device_uninit__webaudio(ma_device* pDevice)
 
     #if defined(MA_USE_AUDIO_WORKLETS)
     {
-        EM_ASM({
+        MAIN_THREAD_EM_ASM({
             var device = window.miniaudio.get_device_by_index($0);
 
             if (device.streamNode !== undefined) {
@@ -43285,7 +43285,7 @@ static void ma_device_uninit__webaudio(ma_device* pDevice)
     }
     #else
     {
-        EM_ASM({
+        MAIN_THREAD_EM_ASM({
             var device = window.miniaudio.get_device_by_index($0);
 
             /* Make sure all nodes are disconnected and marked for collection. */
@@ -43312,7 +43312,7 @@ static void ma_device_uninit__webaudio(ma_device* pDevice)
     #endif
 
     /* Clean up the device on the JS side. */
-    EM_ASM({
+    MAIN_THREAD_EM_ASM({
         window.miniaudio.untrack_device_by_index($0);
     }, pDeviceStateWebAudio->deviceIndex);
 
@@ -43328,7 +43328,7 @@ static ma_result ma_device_start__webaudio(ma_device* pDevice)
 {
     ma_device_state_webaudio* pDeviceStateWebAudio = ma_device_get_backend_state__webaudio(pDevice);
 
-    EM_ASM({
+    MAIN_THREAD_EM_ASM({
         var device = window.miniaudio.get_device_by_index($0);
         device.webaudio.resume();
         device.state = window.miniaudio.device_status.started;
@@ -43350,7 +43350,7 @@ static ma_result ma_device_stop__webaudio(ma_device* pDevice)
     I read this to mean that "any current context processing blocks" are processed by suspend() - i.e. They are drained. We therefore shouldn't need to
     do any kind of explicit draining.
     */
-    EM_ASM({
+    MAIN_THREAD_EM_ASM({
         var device = window.miniaudio.get_device_by_index($0);
         device.webaudio.suspend();
         device.state = window.miniaudio.device_status.stopped;
